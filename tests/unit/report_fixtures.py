@@ -45,6 +45,7 @@ def metrics_dict(
     raw_ece: float = 0.10,
     cal_ece: float = 0.02,
     cal_ece_ci: tuple[float, float] | None = None,
+    cal_skill: tuple[float, float, float] | None = None,
     cost_usd: float = 0.0,
     mean_latency_ms: float = 0.0,
 ) -> dict[str, Any]:
@@ -53,9 +54,11 @@ def metrics_dict(
     cal = {n: _ci(0.25) for n in names}
     raw["ece"] = _ci(raw_ece)
     cal["ece"] = _ci(cal_ece, *(cal_ece_ci or (None, None)))
+    if cal_skill is not None:
+        cal["brier_skill"] = _ci(*cal_skill)
     raw["smooth_ece"] = {"value": raw_ece * 1.1}
     cal["smooth_ece"] = {"value": cal_ece * 1.1}
-    diff = {n: _ci(cal[n]["value"] - raw[n]["value"], -0.1, 0.1) for n in names}
+    diff = {n: _ci(cal[n]["value"] - raw[n]["value"], -0.1, 0.1) for n in names if n in raw}
     rel_raw: dict[str, Any] = {"top_label": _bins(15, -0.1, start=7)}
     rel_cal: dict[str, Any] = {"top_label": _bins(15, 0.0, start=7)}
     if kind == "binary":

@@ -154,3 +154,20 @@ def test_transfer_reads_as_prose_not_a_raw_note(tmp_path: Path) -> None:
     exp = _section(_render(_data(tmp_path, {"transfer": transfer_summary()})), "experiments")
     assert "deliberately applies" not in exp
     assert "applied unchanged to" in exp
+
+
+def test_no_skill_over_base_rate_is_flagged(tmp_path: Path) -> None:
+    arts = tmp_path / "artifacts_mock"
+    write_metrics(arts, task="t", model_id="skilled@1", cal_skill=(0.05, 0.01, 0.09))
+    write_metrics(arts, task="t", model_id="useless@1", cal_skill=(0.01, -0.02, 0.04))
+    write_metrics(arts, task="t", model_id="old@1")  # metrics.json from before brier_skill
+    summary = _section(_render(collect(Paths(tmp_path, "mock"))), "summary")
+    flags = [c for c in summary.split("<td>") if 'class="flag">no skill' in c]
+    assert len(flags) == 1 and "useless@1" in flags[0]
+
+
+def test_brier_skill_row_in_pair_table(tmp_path: Path) -> None:
+    arts = tmp_path / "artifacts_mock"
+    write_metrics(arts, task="t", model_id="m@1", cal_skill=(0.05, 0.01, 0.09))
+    html = _render(collect(Paths(tmp_path, "mock")))
+    assert "brier_skill" in html and "0.0500" in html

@@ -19,6 +19,7 @@ METRICS = [
     "classwise_ece",
     "smooth_ece",
     "brier",
+    "brier_skill",
     "log_loss",
     "accuracy",
     "auroc",
@@ -54,6 +55,16 @@ def _ci_cell(metric: dict[str, Any] | None) -> str:
 def _ece(pair: Pair, side: str) -> float | None:
     c = ci(pair.metrics[side].get("ece"))
     return None if c is None else c[0]
+
+
+def no_skill(pair: Pair) -> bool:
+    """Calibrated Brier skill over the base rate isn't clearly above 0 (CI reaches 0).
+    Such a model can have a low ECE just by predicting about the base rate."""
+    c = ci(pair.metrics["calibrated"].get("brier_skill"))
+    if c is None:
+        return False
+    value, low, _ = c
+    return (low if low is not None else value) <= 0
 
 
 def raw_already_better(pair: Pair) -> bool:
@@ -98,12 +109,18 @@ def _summary(data: ReportData) -> str:
             )
             if raw_already_better(p):
                 cell += ' <span class="flag">raw already better</span>'
+            if no_skill(p):
+                cell += ' <span class="flag">no skill over base rate</span>'
             cells.append(cell)
         rows.append(cells)
     out = (
         '<section id="summary"><h2>Summary: test ECE, raw → calibrated</h2>'
         "<p>Top-label expected calibration error on the test split (lower is better), "
-        "before and after the calibrator selected on the validation split.</p>"
+        "before and after the calibrator selected on the validation split. "
+        "<i>No skill over base rate</i>: the calibrated Brier skill score's 95% interval "
+        "reaches 0, so the model predicts no better than always answering the fit split's "
+        "class frequencies. Its ECE can still be low: a constant base-rate guess is "
+        "perfectly calibrated and useless.</p>"
         + _table(["task"] + [e(m) for m in data.models], rows)
     )
     if data.not_evaluated:

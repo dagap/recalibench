@@ -34,7 +34,13 @@ from recalibench.models.budget import Budget
 from recalibench.models.context import RunContext
 from recalibench.pipeline import scores_io
 from recalibench.pipeline.calibrate import calibrate_pair, label_indices, read_selected
-from recalibench.pipeline.evaluate import METRICS, calibrated_probs, evaluate_pair, point_metrics
+from recalibench.pipeline.evaluate import (
+    METRICS,
+    calibrated_probs,
+    evaluate_pair,
+    fit_prior,
+    point_metrics,
+)
 from recalibench.pipeline.score import PairResult, ScorePlan, estimate_and_run, load_task, plan_pair
 
 log = logging.getLogger(__name__)
@@ -244,6 +250,7 @@ def _transfer(
     y = label_indices(scores)[test]
     raw = scores.probs("test")
     kind, bins = str(dst_sel["kind"]), int(cfg.ece_bins)
+    prior = fit_prior(scores)
     native = calibrated_probs(dst, scores)[dst_sel["selected"]][test]
     summary = {
         "from": settings["from"],
@@ -252,11 +259,11 @@ def _transfer(
         "transferred_calibrator": src_sel["selected"],
         "native_calibrator": dst_sel["selected"],
         "note": "deliberately applies a calibrator to scores it was not fitted on",
-        "raw": point_metrics(raw, y, kind, bins),
+        "raw": point_metrics(raw, y, kind, bins, prior),
         "transferred": point_metrics(
-            np.asarray(calibrator.predict(raw), dtype=np.float64), y, kind, bins
+            np.asarray(calibrator.predict(raw), dtype=np.float64), y, kind, bins, prior
         ),
-        "native": point_metrics(native, y, kind, bins),
+        "native": point_metrics(native, y, kind, bins, prior),
     }
     return ExperimentResult("transfer", "done", summary=summary)
 
@@ -271,7 +278,7 @@ def _cross_model(reg: Registry, paths: Paths, cfg: DictConfig) -> ExperimentResu
             if met is None:
                 continue
             row: dict[str, Any] = {"model_id": met["model_id"], "selected": met["selected"]}
-            for metric in ("ece", "log_loss", "brier", "accuracy", "auroc"):
+            for metric in ("ece", "log_loss", "brier", "brier_skill", "accuracy", "auroc"):
                 if metric in met["raw"]:
                     row[f"raw_{metric}"] = met["raw"][metric]
                     row[f"calibrated_{metric}"] = met["calibrated"][metric]

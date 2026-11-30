@@ -24,7 +24,7 @@ I benchmarked TypeSafe's **Jev** (`jev-1.14.0`) on three tasks built from public
 
 - **More automation at the same accuracy.** On amputation, auto-handling every case the model is at least 95% sure of covers 81% of cases raw and 94% after calibration, at 99% accuracy. The model was right far more often than it claimed.
 - **Fewer broken promises.** On event type, raw Jev claimed 95% more often than it earned. A per-class (Dirichlet) calibrator also lifted accuracy from 89.8% to 92.6%. With the threshold tuned on validation for a 95% accuracy target, coverage rises from 88% to 99%.
-- **Honest confidence on a hard task.** Workers' comp is the hardest: the model rarely reaches 95% either way. Calibration still cuts its confidence error from 12 points to under 1.
+- **Honest confidence on a hard task, but no skill to sell.** Workers' comp is the hardest: the model rarely reaches 95% either way. Calibration cuts its confidence error from 12 points to under 1, but that mostly removes harm. Raw Jev was *worse* than always guessing the base rate (Brier skill −0.21). Calibrated, it is level with that guess (+0.017 [−0.002, 0.038]), even though it still ranks cases somewhat (AUROC 0.64). The report flags such pairs as *no skill over base rate*.
 - **Calibration has to be fitted per task.** A calibrator fitted on amputation and reused on workers' comp gets an ECE of 0.025, five times worse than workers' comp's own calibrator (0.005).
 - **Wording matters, and calibration removes it.** Three phrasings of the same amputation question gave raw ECEs of 0.034, 0.048 and 0.047. After calibration all three fall between 0.006 and 0.008.
 - **A documented bias that didn't appear.** TypeSafe's docs say Jev leans toward the option listed first. Across three option orders, the first option's probability tracked its true frequency, so no first-option bias showed on this task.
@@ -46,7 +46,7 @@ Calibration lowered test ECE for every task and model, including Laya and the tw
 
 - **A calibrator fixes most of a weak local model's gap on the easy task.** On amputation, Laya out of the box would auto-handle 40% of cases at the 95% rule. After calibration it handles 97% at 99.3% accuracy, ahead of raw Jev's 81%.
 - **On a harder task, calibration helps but can't replace a stronger model.** On event type, a Dirichlet calibrator lifts Laya's accuracy by 18 points, but it stays well behind Jev (92.6%).
-- **Low ECE doesn't mean a useful model.** On workers' comp, Laya has no signal (AUROC 0.49). Its calibrated ECE is low because the calibrator learns to predict the base rate. recalibench reports AUROC and selective-prediction coverage beside ECE so this shows up.
+- **Low ECE doesn't mean a useful model.** On workers' comp, Laya has no signal (AUROC 0.49). Its calibrated ECE is low because the calibrator learns to predict the base rate: Brier skill −0.010 [−0.032, 0.007]. A constant base-rate guess is perfectly calibrated and useless. The report therefore shows a Brier skill score against the fit split's base rate beside ECE, and flags pairs whose interval reaches 0. On this task only the tf-idf baseline, trained on 1,800 labelled claims, clears it: +0.040 [0.004, 0.075].
 - **Fast enough to use.** Requests averaged about 150 ms on one consumer GPU, with 4 requests in flight.
 
 To run it: `make laya-serve` in one terminal (it starts a localhost-only server via `uvx`, so torch never enters this project's environment), then `make all MODE=live`. The adapter checks the server's checkpoint revision before its first call.

@@ -117,6 +117,7 @@ All metrics are computed on the held-out test split, raw against the selected ca
 
 - **Calibration**: top-label ECE (equal-width and equal-mass bins), class-wise ECE, and smooth ECE (Błasiok & Nakkiran, 2023), which needs no bins and is steadier on small test sets.
 - **Quality**: Brier score, log loss, accuracy, and AUROC for binary tasks.
+- **Skill**: the Brier skill score, 1 − Brier / Brier of always predicting the fit split's class frequencies. A low ECE alone can't tell a useful model from a constant base-rate guess, which is perfectly calibrated. The report flags pairs whose calibrated skill interval reaches 0.
 - **Uncertainty**: paired bootstrap (1,000 resamples of test cases) for 95% intervals on each metric and on the before–after difference. Resampling with replacement inflates ECE slightly, so a bootstrap interval can sit just above its point estimate.
 - **Selective prediction**, which is the business number. It is reported as risk–coverage curves, AURC, and the share of cases that can be auto-handled. Two policies are measured:
   - **Tuned**: the threshold is chosen on the validation split for a 95% accuracy target and reported on test.

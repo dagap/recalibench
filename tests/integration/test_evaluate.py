@@ -41,7 +41,15 @@ def test_metrics_json_contents(setup: tuple[Registry, Paths, Any]) -> None:
     binary, choice = _metrics(paths, "toy_binary"), _metrics(paths, "toy_choice")
     assert binary["n_test"] == 40 and binary["ci"]["iters"] == 200
     for m in (binary, choice):
-        for name in ("log_loss", "brier", "accuracy", "ece", "ece_equal_mass", "classwise_ece"):
+        for name in (
+            "log_loss",
+            "brier",
+            "brier_skill",
+            "accuracy",
+            "ece",
+            "ece_equal_mass",
+            "classwise_ece",
+        ):
             for side in ("raw", "calibrated"):
                 ci = m[side][name]
                 assert ci["low"] <= ci["high"]
@@ -54,6 +62,7 @@ def test_metrics_json_contents(setup: tuple[Registry, Paths, Any]) -> None:
         assert m["reliability"]["bins"] == cfg.ece_bins  # the report needs bin edges
         assert {"tuned", "trust", "aurc", "curve"} <= set(m["selective"]["calibrated"])
     assert "auroc" in binary["raw"] and "auroc" not in choice["raw"]
+    assert sum(binary["base_rate"].values()) == pytest.approx(1.0)  # fit split, not test
     assert "p_yes" in binary["reliability"]["raw"]
 
 

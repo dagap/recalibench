@@ -14,6 +14,7 @@ from recalibench.evaluate.metrics import (
     auroc,
     binned_ece,
     brier,
+    brier_skill,
     classwise_ece,
     log_loss,
     reliability,
@@ -106,3 +107,20 @@ def test_smooth_ece_small_when_calibrated_large_when_not() -> None:
         synthetic.multiclass(5000, temperature=0.5, seed=7),
     )
     assert smooth_ece(*multi_good) < smooth_ece(*multi_bad)
+
+
+def test_brier_skill_is_zero_for_the_base_rate_and_one_for_a_perfect_model() -> None:
+    y = np.array([0, 1, 1, 1])
+    prior = np.array([0.25, 0.75])
+    assert brier_skill(np.tile(prior, (4, 1)), y, prior) == pytest.approx(0.0)
+    perfect = np.eye(2)[y]
+    assert brier_skill(perfect, y, prior) == pytest.approx(1.0)
+    backwards = np.eye(2)[1 - y]
+    assert brier_skill(backwards, y, prior) < 0
+
+
+def test_brier_skill_multiclass_and_degenerate_reference() -> None:
+    y = np.array([0, 1, 2])
+    prior = np.full(3, 1 / 3)
+    assert brier_skill(np.eye(3)[y], y, prior) == pytest.approx(1.0)
+    assert np.isnan(brier_skill(np.eye(2)[[0, 0]], np.array([0, 0]), np.array([1.0, 0.0])))

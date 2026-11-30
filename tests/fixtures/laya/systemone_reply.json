@@ -1,0 +1,44 @@
+{
+    "model": "laya-rl-agent",
+    "answers": {
+        "a": {
+            "type": "noul",
+            "noul": 0.9638,
+            "confidence": 0.9638,
+            "answer_confidence": 0.9638,
+            "action": {
+                "act_probability": 1.0
+            }
+        },
+        "b": {
+            "type": "choice",
+            "choice": "angry",
+            "probabilities": {
+                "angry": 0.8231,
+                "calm": 0.1506,
+                "excited": 0.0264
+            },
+            "confidence": 0.5074,
+            "answer_confidence": 0.8231,
+            "action": {
+                "act_probability": 1.0
+            },
+            "x_jev_confidence": 0.7345
+        }
+    },
+    "usage": {
+        "input_tokens": 101,
+        "output_tokens": 0,
+        "state_tokens": 15,
+        "state_tokens_dropped": 0,
+        "truncated": false,
+        "truncated_questions": []
+    },
+    "routing": {
+        "model": "english",
+        "repo": "convaiinnovations/laya",
+        "reason": "explicit model='english'",
+        "detection": null,
+        "workflow": null
+    }
+}

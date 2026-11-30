@@ -80,7 +80,12 @@ The builder (`tasks/builder.py`) deduplicates identical inputs, draws a stratifi
 
 Failed items are excluded and reported; a run fails if more than 2% of a task's items fail.
 
-**Jev** (`models/jev.py`) adapts TypeSafe's System One API, mapping binary questions to its `noul` primitive and choice questions to `choice`. The version is pinned (`jev-1.14.0`, never an alias), and it is part of every cache key and artifact path, so a silent upgrade can't mix versions.
+**System One** (`models/systemone.py`) holds the wire format of TypeSafe's decision API. It maps binary questions to the `noul` primitive and choice questions to `choice`, with criteria keyed by option label. Two vendors share it, and each file holds only what differs:
+
+- **Jev** (`models/jev.py`, hosted) requires a key, bills input tokens, and must echo its pinned version (`jev-1.14.0`, never an alias).
+- **Laya** (`models/laya.py`, open weights, served on localhost by `laya-serve`) is free, with optional auth. Its replies always say `laya-rl-agent`, so the adapter checks which checkpoint answered in `routing` instead. It rejects answers whose state was truncated to fit the 512-token context. Before the first live call of a run, an `ApiModel.preflight` hook checks the server's `/health`: a missing server or a different checkpoint revision stops the run before any work is done.
+
+Versions are part of every cache key and artifact path, so a silent upgrade can't mix versions.
 
 ### Cost model, measured
 
@@ -112,6 +117,7 @@ All metrics are computed on the held-out test split, raw against the selected ca
 
 - **Calibration**: top-label ECE (equal-width and equal-mass bins), class-wise ECE, and smooth ECE (Błasiok & Nakkiran, 2023), which needs no bins and is steadier on small test sets.
 - **Quality**: Brier score, log loss, accuracy, and AUROC for binary tasks.
+- **Skill**: the Brier skill score, 1 − Brier / Brier of always predicting the fit split's class frequencies. A low ECE alone can't tell a useful model from a constant base-rate guess, which is perfectly calibrated. The report flags pairs whose calibrated skill interval reaches 0.
 - **Uncertainty**: paired bootstrap (1,000 resamples of test cases) for 95% intervals on each metric and on the before–after difference. Resampling with replacement inflates ECE slightly, so a bootstrap interval can sit just above its point estimate.
 - **Selective prediction**, which is the business number. It is reported as risk–coverage curves, AURC, and the share of cases that can be auto-handled. Two policies are measured:
   - **Tuned**: the threshold is chosen on the validation split for a 95% accuracy target and reported on test.

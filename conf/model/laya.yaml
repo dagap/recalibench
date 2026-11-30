@@ -1,0 +1,20 @@
+_target_: recalibench.models.laya.LayaModel
+version: laya-0.5.8-e0b4d18    # laya package + checkpoint commit; both pinned in `make laya-serve`
+base_url: http://127.0.0.1:8000/v1
+api_key_env: LAYA_API_KEY      # optional: only if the server sets LAYA_API_KEY
+checkpoint: english            # laya-serve's name for convaiinnovations/laya (512-token context)
+repo: convaiinnovations/laya
+revision: e0b4d1828fa6b06c18f5d8cf62bc2803bc09d670   # checked against GET /health before the first call
+repeats: 1                     # deterministic: repeats would be identical (checked live, 2026-11-30)
+concurrency: 4                 # one GPU; the server refuses past LAYA_MAX_CONCURRENT (16) with 503
+timeout_s: 30
+price_per_m_input_tokens: 0.0  # local
+max_attempts: 5
+backoff_s: 0.5
+backoff_max_s: 5.0
+batch_questions: true          # all questions of an item in one forward pass
+mock:                          # what mode=mock returns instead of calling the server
+  signal: 0.7                  # weaker zero-shot than Jev ("a fast base to specialise", model card)
+  binary_slope: 1.8            # over-confident (model card: ECE 0.466 before a temperature fit)
+  choice_temperature: 0.4
+  noise_sd: 0.0                # deterministic

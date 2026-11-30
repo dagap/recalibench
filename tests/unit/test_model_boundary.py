@@ -6,7 +6,15 @@ import ast
 from pathlib import Path
 
 MODELS = Path(__file__).resolve().parents[2] / "src" / "recalibench" / "models"
-API_LAYER = ["base_api.py", "jev.py", "mock.py", "cache.py", "budget.py", "context.py"]
+API_LAYER = [
+    "base_api.py",
+    "systemone.py",
+    "jev.py",
+    "mock.py",
+    "cache.py",
+    "budget.py",
+    "context.py",
+]
 
 
 def _item_label_reads(path: Path) -> list[int]:

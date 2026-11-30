@@ -33,7 +33,7 @@ from recalibench.pipeline.scores_io import Scores, read_meta, read_scores
 
 log = logging.getLogger(__name__)
 
-EVALUATE_VERSION = 2  # 2: reliability.bins
+EVALUATE_VERSION = 3  # 2: reliability.bins; 3: brier_skill
 METRICS = "metrics.json"
 TARGET_ACCURACY = 0.95
 
@@ -53,7 +53,10 @@ class EvalResult:
     selected_ece: float = float("nan")
 
 
-def metric_fns(kind: str, bins: int) -> dict[str, Callable[[FloatArray, IntArray], float]]:
+def metric_fns(
+    kind: str, bins: int, prior: FloatArray | None = None
+) -> dict[str, Callable[[FloatArray, IntArray], float]]:
+    """`prior` (fit-split class frequencies) adds brier_skill."""
     fns: dict[str, Callable[[FloatArray, IntArray], float]] = {
         "log_loss": m.log_loss,
         "brier": m.brier,
@@ -62,13 +65,25 @@ def metric_fns(kind: str, bins: int) -> dict[str, Callable[[FloatArray, IntArray
         "ece_equal_mass": lambda P, y: m.top_label_ece(P, y, bins, "mass"),
         "classwise_ece": lambda P, y: m.classwise_ece(P, y, bins),
     }
+    if prior is not None:
+        base: FloatArray = prior
+        fns["brier_skill"] = lambda P, y: m.brier_skill(P, y, base)
     if kind == "binary":
         fns["auroc"] = m.auroc
     return fns
 
 
-def point_metrics(P: FloatArray, y: IntArray, kind: str, bins: int) -> dict[str, float]:
-    out = {name: fn(P, y) for name, fn in metric_fns(kind, bins).items()}
+def fit_prior(scores: Scores) -> FloatArray:
+    """Class frequencies on the fit split: the base-rate reference for brier_skill."""
+    y = label_indices(scores)[(scores.frame["split"] == "fit").to_numpy()]
+    counts = np.bincount(y, minlength=len(scores.keys)).astype(np.float64)
+    return counts / max(1.0, counts.sum())
+
+
+def point_metrics(
+    P: FloatArray, y: IntArray, kind: str, bins: int, prior: FloatArray | None = None
+) -> dict[str, float]:
+    out = {name: fn(P, y) for name, fn in metric_fns(kind, bins, prior).items()}
     out["smooth_ece"] = m.smooth_ece(P, y)
     return out
 
@@ -135,12 +150,15 @@ def evaluate_pair(directory: Path, cfg: DictConfig, force: bool = False) -> Eval
     cal = calibrated_probs(directory, scores)
     winner = str(selected["selected"])
     y_test = y_all[test]
+    prior = fit_prior(scores)
 
     boot = paired_bootstrap(
-        metric_fns(kind, bins), raw[test], cal[winner][test], y_test, iters, seed
+        metric_fns(kind, bins, prior), raw[test], cal[winner][test], y_test, iters, seed
     )
-    candidates = {name: point_metrics(P[test], y_test, kind, bins) for name, P in cal.items()}
-    raw_point = point_metrics(raw[test], y_test, kind, bins)
+    candidates = {
+        name: point_metrics(P[test], y_test, kind, bins, prior) for name, P in cal.items()
+    }
+    raw_point = point_metrics(raw[test], y_test, kind, bins, prior)
     result: dict[str, Any] = {
         "task": task,
         "dataset": meta.get("dataset"),
@@ -150,6 +168,7 @@ def evaluate_pair(directory: Path, cfg: DictConfig, force: bool = False) -> Eval
         "keys": scores.keys,
         "mode": meta.get("mode"),
         "n_test": int(test.sum()),
+        "base_rate": {k: float(p) for k, p in zip(scores.keys, prior, strict=True)},  # fit split
         "selected": winner,
         "fingerprint": fp,
         "scores_fingerprint": meta["fingerprint"],

@@ -8,6 +8,8 @@ or more named questions about one item (`questions: {name: Question}`):
     count_tokens(request) -> int                       estimate, for the budget
     price(usage) -> float                              USD for one call
     headers() -> dict                                  auth etc. (read keys lazily here)
+    preflight(client) (optional, async)                one check before the first live
+                                                       call of a predict(), e.g. server up
 
 The base supplies: bounded concurrency, `repeats` answers per item and question
 averaged into probs (with their std), retries with jitter on 429/5xx/timeouts,
@@ -160,6 +162,7 @@ class ApiModel:
         self.mock_generator = MockGenerator(**(mock or {}))
         self.last_errors: dict[str, str] = {}
         self._ctx: RunContext | None = None
+        self._preflight: asyncio.Task[None] | None = None
         self._sleep: Callable[[float], Awaitable[None]] = asyncio.sleep
         self._jitter = wait_random_exponential(multiplier=backoff_s, max=backoff_max_s)
 
@@ -170,6 +173,11 @@ class ApiModel:
 
     def headers(self) -> dict[str, str]:
         return {}
+
+    async def preflight(self, client: httpx.AsyncClient) -> None:
+        """Runs once per predict(), before its first live call (never when mocked or when
+        every answer is cached). Raise FatalApiError to stop the run."""
+        return None
 
     def build_request(self, item: Item, questions: Mapping[str, Question]) -> dict[str, Any]:
         raise NotImplementedError
@@ -256,6 +264,7 @@ class ApiModel:
             raise RuntimeError(f"{self.model_id}: call bind(RunContext) before predict()")
         ctx = self._ctx
         self.last_errors = {}
+        self._preflight = None
         cache = ResponseCache(ctx.paths.cache_dir(self.name, self.version))
         sem = asyncio.Semaphore(self.concurrency)
         try:
@@ -397,6 +406,9 @@ class ApiModel:
             ctx.budget.reserve(estimate)
             settled = False
             try:
+                if self._preflight is None:
+                    self._preflight = asyncio.ensure_future(self.preflight(client))
+                await asyncio.shield(self._preflight)
                 raw, latency_ms = await self._post(client, sem, request)
                 try:
                     parsed, usage = self._parse(raw, qmap)

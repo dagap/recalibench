@@ -34,6 +34,14 @@ def brier(P: FloatArray, y: IntArray) -> float:
     return total / 2 if P.shape[1] == 2 else total
 
 
+def brier_skill(P: FloatArray, y: IntArray, prior: FloatArray) -> float:
+    """1 - brier(P) / brier(always predict `prior`). 0: no better than the base rate,
+    which a constant, perfectly calibrated model already reaches; < 0: worse. `prior`
+    is the class frequency of the fit split, so the reference never sees test labels."""
+    reference = brier(np.tile(prior, (len(y), 1)), y)
+    return float("nan") if reference == 0 else 1.0 - brier(P, y) / reference
+
+
 def _bin_index(conf: FloatArray, bins: int, scheme: str) -> IntArray:
     if scheme == "width":
         return np.minimum((conf * bins).astype(np.int64), bins - 1)

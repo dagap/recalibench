@@ -30,9 +30,27 @@ I benchmarked TypeSafe's **Jev** (`jev-1.14.0`) on three tasks built from public
 - **A documented bias that didn't appear.** TypeSafe's docs say Jev leans toward the option listed first. Across three option orders, the first option's probability tracked its true frequency, so no first-option bias showed on this task.
 - **Cheap to run.** The full live benchmark (15,000 API requests) cost **$0.55**, against a $5 hard budget cap. Requests averaged about 170 ms.
 
-Calibration lowered test ECE for every task and model, including the two local baselines. Full results with figures are in the self-contained [`reports/report.html`](reports/report.html); download it and open it in any browser.
+Calibration lowered test ECE for every task and model, including Laya and the two local baselines. Full results with figures are in the self-contained [`reports/report.html`](reports/report.html); download it and open it in any browser.
 
 ![Report summary: test ECE before and after calibration for every task and model](docs/images/report_summary.png)
+
+### The same pipeline on a local, open-weight model: Laya
+
+[Laya](https://huggingface.co/convaiinnovations/laya) (Convai Innovations, Apache-2.0) is an open-weight decision model whose `laya-serve` server speaks the same System One API as Jev. recalibench runs it on a local GPU (RTX 2080 Ti) with the package and checkpoint pinned (`laya-0.5.8-e0b4d18`). That needs no API key and costs **$0**. Same tasks, same splits, same 600 test cases:
+
+| Task | Raw ECE | Calibrated ECE | Accuracy, raw → calibrated | Auto-handled at ≥ 95%, raw → calibrated |
+| --- | --- | --- | --- | --- |
+| OSHA amputation | 0.050 [0.042, 0.068] | **0.009** [0.004, 0.018] | 95.2% → 98.3% | 40% → 97% (at 99.3% accuracy) |
+| OSHA event type | 0.086 [0.065, 0.125] | **0.038** [0.032, 0.075] | 60.6% → 78.7% | 3% → 17% |
+| Workers' comp large loss | 0.025 [0.020, 0.058] | **0.008** [0.005, 0.035] | 88.3% → 89.7% | 3% → 2% |
+
+- **A calibrator fixes most of a weak local model's gap on the easy task.** On amputation, Laya out of the box would auto-handle 40% of cases at the 95% rule. After calibration it handles 97% at 99.3% accuracy, ahead of raw Jev's 81%.
+- **On a harder task, calibration helps but can't replace a stronger model.** On event type, a Dirichlet calibrator lifts Laya's accuracy by 18 points, but it stays well behind Jev (92.6%).
+- **Low ECE doesn't mean a useful model.** On workers' comp, Laya has no signal (AUROC 0.49). Its calibrated ECE is low because the calibrator learns to predict the base rate. recalibench reports AUROC and selective-prediction coverage beside ECE so this shows up.
+- **Fast enough to use.** Requests averaged about 150 ms on one consumer GPU, with 4 requests in flight.
+
+To run it: `make laya-serve` in one terminal (it starts a localhost-only server via `uvx`, so torch never enters this project's environment), then `make all MODE=live`. The adapter checks the server's checkpoint revision before its first call.
+
 
 ![Workers' comp, Jev: reliability diagram, confidence histogram and risk-coverage curve, raw against calibrated](docs/images/report_wc_large_loss_jev.png)
 
@@ -74,6 +92,8 @@ make smoke                      # 20 cases per task against the real API
 make all MODE=live              # full run under the budget cap in conf/config.yaml
 ```
 
+Laya needs no key, only its local server running: `make laya-serve` (in a second terminal). `make laya-check` shows the loaded checkpoint and its revision.
+
 The committed `reports/report.html` and the `artifacts/**/metrics.json` files hold the live results shown above. A fresh clone can open the report and the app's Overview and Reliability pages without running anything. The per-case pages need a local pipeline run.
 
 ## How it works
@@ -113,7 +133,7 @@ src/recalibench/
   core/          types, protocols, registry, paths, splits
   datasets/      OSHA Severe Injury Reports, workers' comp (OpenML)
   tasks/         task builder, label rules, leakage-safe state
-  models/        API base class, Jev adapter, local baselines, simulator, cache, budget
+  models/        API base class, System One wire format, Jev and Laya adapters, local baselines, simulator, cache, budget
   calibrators/   binary and multiclass families, selection
   evaluate/      metrics, bootstrap, selective prediction
   pipeline/      the stages behind the `recal` CLI

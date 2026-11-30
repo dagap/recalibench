@@ -1,0 +1,20 @@
+{
+    "status": "ok",
+    "loaded": [
+        "english"
+    ],
+    "revisions": {
+        "english": "e0b4d1828fa6b06c18f5d8cf62bc2803bc09d670"
+    },
+    "device": "cuda",
+    "device_is_preference": false,
+    "checkpoint_devices": {
+        "english": "cuda"
+    },
+    "cpu_fallbacks": {
+        "english": {
+            "count": 0,
+            "last_reason": null
+        }
+    }
+}
